@@ -1,0 +1,69 @@
+{
+  "agent_metadata": {
+    "agent_name": "Investment Banking Research & Valuation AI Agent",
+    "workflow_status": "complete",
+    "currency": "USD",
+    "units": "millions",
+    "modules_executed": [
+      "financial_statement_parsing",
+      "forecasting",
+      "dcf_valuation",
+      "comparable_company_analysis",
+      "equity_research_report_generation"
+    ]
+  },
+  "forecast": {
+    "year_1_to_5": {
+      "revenue": [
+        1078.8,
+        1251.41,
+        1451.63,
+        1683.89,
+        1953.32
+      ],
+      "ebitda": [
+        274.63,
+        337.07,
+        412.47,
+        503.36,
+        612.77
+      ],
+      "free_cash_flow": [
+        98.09,
+        127.66,
+        164.19,
+        209.13,
+        264.25
+      ]
+    }
+  },
+  "valuation": {
+    "dcf_value": 2818.51,
+    "enterprise_value": 2818.51,
+    "equity_value": 2398.51,
+    "per_share_value": 28.22,
+    "terminal_value": 3629.03
+  },
+  "multiples": {
+    "ev_ebitda": 10.17,
+    "pe_ratio": 17.86
+  },
+  "investment_research_report": {
+    "summary": "Nimbus Analytics Software is forecast to reach revenue of 1,953.32 and free cash flow of 264.25 in year five. The DCF indicates enterprise value of 2,818.51 and per-share value of 28.22.",
+    "company_overview": "Nimbus Analytics Software operates in the AI-enabled workflow software sector and is modeled in USD millions. Latest historical revenue is 930.00 with EBITDA of 223.00.",
+    "investment_thesis": "The thesis is supported by above-default revenue growth, positive projected free cash flow, and leverage that remains manageable relative to EBITDA.",
+    "key_drivers": [
+      "Revenue grows from 930.00 to 1,953.32 using a 16.0% forecast growth rate.",
+      "Year-five EBITDA of 612.77 reflects stable historical margins or a moderated margin trend.",
+      "Free cash flow applies a 25.0% tax proxy to positive EBITDA and capex equal to 10.0% of revenue.",
+      "DCF valuation uses a 10.5% discount rate and 3.0% terminal growth rate."
+    ],
+    "risks": [
+      "DCF output is sensitive to discount-rate, terminal-growth, and terminal-value assumptions.",
+      "Execution risk remains around sustaining EBITDA margins and cash conversion."
+    ],
+    "valuation_summary": "The DCF produces enterprise value of 2,818.51, equity value of 2,398.51, terminal value of 3,629.03, and per-share value of 28.22. Comparable or implied multiples are EV/EBITDA of 10.17x and P/E of 17.86x.",
+    "valuation_conclusion": "The DCF produces enterprise value of 2,818.51, equity value of 2,398.51, terminal value of 3,629.03, and per-share value of 28.22. Comparable or implied multiples are EV/EBITDA of 10.17x and P/E of 17.86x.",
+    "recommendation": "BUY"
+  }
+}

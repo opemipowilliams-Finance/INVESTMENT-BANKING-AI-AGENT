@@ -1,0 +1,40 @@
+{
+  "company_name": "Nimbus Analytics Software",
+  "sector": "AI-enabled workflow software",
+  "currency": "USD",
+  "units": "millions",
+  "revenue": [620.0, 760.0, 930.0],
+  "ebitda": [112.0, 160.0, 223.0],
+  "net_income": [52.0, 82.0, 124.0],
+  "cash_flow": [72.0, 105.0, 151.0],
+  "debt": 420.0,
+  "shares_outstanding": 85.0,
+  "assumptions": {
+    "revenue_growth_rate": 0.16,
+    "discount_rate": 0.105,
+    "terminal_growth_rate": 0.03
+  },
+  "comparables": [
+    {
+      "name": "CloudWorkflow Systems",
+      "enterprise_value": 5200.0,
+      "ebitda": 550.0,
+      "market_cap": 5000.0,
+      "net_income": 280.0
+    },
+    {
+      "name": "DataOps Automation",
+      "enterprise_value": 4800.0,
+      "ebitda": 470.0,
+      "market_cap": 4200.0,
+      "net_income": 240.0
+    },
+    {
+      "name": "AI Enablement Cloud",
+      "enterprise_value": 6100.0,
+      "ebitda": 600.0,
+      "market_cap": 5700.0,
+      "net_income": 310.0
+    }
+  ]
+}
