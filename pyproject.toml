@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "investment-banking-agent"
+version = "0.2.0"
+description = "Deterministic investment-banking research and valuation agent: forecast, DCF, comps, sensitivity, scenarios, and structured equity-research report from JSON financials."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+investment-banking-agent = "investment_banking_agent.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["investment_banking_agent*"]

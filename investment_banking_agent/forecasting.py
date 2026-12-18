@@ -1,3 +1,17 @@
+"""Input parsing, assumption derivation, and operating forecasts.
+
+Free cash flow is built transparently as::
+
+    EBIT = EBITDA - depreciation & amortisation (D&A)
+    FCF  = EBIT * (1 - tax_rate) + D&A - capex - change in working capital
+
+where capex, D&A and working capital are each modelled as a percentage of
+revenue (working capital on the *change* in revenue).  All rates are
+configurable assumptions; the defaults (25% tax, capex 10% of revenue,
+D&A 0%, working capital 0%) reproduce the original EBITDA-less-tax-and-capex
+proxy for positive-EBITDA companies, so existing inputs keep working.
+"""
+
 import json
 import math
 from typing import Any, Dict, List, Optional
@@ -6,9 +20,21 @@ from typing import Any, Dict, List, Optional
 DEFAULT_REVENUE_GROWTH_RATE = 0.05
 DEFAULT_DISCOUNT_RATE = 0.10
 DEFAULT_TERMINAL_GROWTH_RATE = 0.025
-TAX_RATE = 0.25
-CAPEX_PERCENT_OF_REVENUE = 0.10
+DEFAULT_TAX_RATE = 0.25
+DEFAULT_CAPEX_PERCENT_OF_REVENUE = 0.10
+DEFAULT_DEPRECIATION_PERCENT_OF_REVENUE = 0.0
+DEFAULT_WORKING_CAPITAL_PERCENT_OF_REVENUE = 0.0
+DEFAULT_REVENUE_GROWTH_FADE_RATE = 0.0
+# Historical CAGR is a fallback, not a promise: cap it so a company that
+# just doubled revenue is not forecast to do so forever.
+MAX_HISTORICAL_GROWTH_RATE = 0.30
+MIN_EBITDA_MARGIN = -0.20
+MAX_EBITDA_MARGIN = 0.50
 FORECAST_YEARS = 5
+
+# Backwards-compatible aliases for the original module constants.
+TAX_RATE = DEFAULT_TAX_RATE
+CAPEX_PERCENT_OF_REVENUE = DEFAULT_CAPEX_PERCENT_OF_REVENUE
 
 
 def round_number(value: float, decimals: int = 2) -> float:
@@ -42,7 +68,9 @@ class FinancialModel:
     def __init__(self, financial_data: Any) -> None:
         self.raw_data = self._coerce_input(financial_data)
         self.company_name = str(self.raw_data.get("company_name", "")).strip()
-        self.sector = str(self.raw_data.get("sector", "Technology")).strip()
+        if not self.company_name:
+            raise ValueError("company_name must be a non-empty string")
+        self.sector = str(self.raw_data.get("sector", "Unspecified")).strip()
         self.currency = str(self.raw_data.get("currency", "USD")).strip()
         self.units = str(self.raw_data.get("units", "millions")).strip()
 
@@ -57,17 +85,37 @@ class FinancialModel:
         if self.debt < 0:
             raise ValueError("debt must be greater than or equal to zero")
 
+        cash = self.raw_data.get("cash", 0.0)
+        self.cash = 0.0 if cash is None else self._coerce_number(cash, "cash")
+        if self.cash < 0:
+            raise ValueError("cash must be greater than or equal to zero")
+
         self.shares_outstanding = self._coerce_number(
             self.raw_data.get("shares_outstanding"), "shares_outstanding"
         )
         if self.shares_outstanding <= 0:
             raise ValueError("shares_outstanding must be greater than zero")
 
-        comparables = self.raw_data.get("comparables", [])
-        self.comparables = comparables if isinstance(comparables, list) else []
+        price = self.raw_data.get("current_share_price")
+        self.current_share_price: Optional[float] = (
+            None if price is None else self._coerce_number(price, "current_share_price")
+        )
+        if self.current_share_price is not None and self.current_share_price <= 0:
+            raise ValueError("current_share_price must be greater than zero")
+
+        self.comparables = self._validate_comparables(
+            self.raw_data.get("comparables", [])
+        )
         self.assumptions = self._derive_assumptions(
             self.raw_data.get("assumptions", {})
         )
+        self.scenario_deltas = self._derive_scenario_deltas(
+            self.raw_data.get("scenarios")
+        )
+
+    @property
+    def net_debt(self) -> float:
+        return self.debt - self.cash
 
     def forecast(self, years: int = FORECAST_YEARS) -> Dict[str, Dict[str, List[float]]]:
         return ForecastingEngine(self).build_forecast(years)
@@ -83,7 +131,10 @@ class FinancialModel:
             "net_income": list(self.net_income),
             "cash_flow": list(self.cash_flow),
             "debt": self.debt,
+            "cash": self.cash,
+            "net_debt": self.net_debt,
             "shares_outstanding": self.shares_outstanding,
+            "current_share_price": self.current_share_price,
         }
 
     def latest_ebitda_margin(self) -> float:
@@ -126,6 +177,32 @@ class FinancialModel:
         if any(value < 0 for value in self.revenue):
             raise ValueError("revenue values must be greater than or equal to zero")
 
+    def _validate_comparables(self, comparables: Any) -> List[Dict[str, Any]]:
+        if comparables is None:
+            return []
+        if not isinstance(comparables, list):
+            raise ValueError("comparables must be a list of objects")
+        numeric_fields = (
+            "enterprise_value",
+            "ebitda",
+            "market_cap",
+            "net_income",
+            "ev_ebitda",
+            "pe_ratio",
+        )
+        validated = []
+        for index, peer in enumerate(comparables):
+            if not isinstance(peer, dict):
+                raise ValueError(f"comparables[{index}] must be an object")
+            entry = dict(peer)
+            for field in numeric_fields:
+                if entry.get(field) is not None:
+                    entry[field] = self._coerce_number(
+                        entry[field], f"comparables[{index}].{field}"
+                    )
+            validated.append(entry)
+        return validated
+
     def _derive_assumptions(self, assumptions: Any) -> Dict[str, float]:
         if assumptions is None:
             assumptions = {}
@@ -140,29 +217,104 @@ class FinancialModel:
             if historical_growth is not None
             else DEFAULT_REVENUE_GROWTH_RATE,
         )
-        discount_rate = self._optional_rate(
-            assumptions, "discount_rate", DEFAULT_DISCOUNT_RATE
-        )
-        terminal_growth_rate = self._optional_rate(
-            assumptions,
-            "terminal_growth_rate",
-            DEFAULT_TERMINAL_GROWTH_RATE,
-        )
-
-        if revenue_growth_rate <= -1:
-            raise ValueError("revenue_growth_rate must be greater than -100%")
-        if discount_rate <= 0:
-            raise ValueError("discount_rate must be greater than zero")
-        if terminal_growth_rate <= -1:
-            raise ValueError("terminal_growth_rate must be greater than -100%")
-        if discount_rate <= terminal_growth_rate:
-            raise ValueError("discount_rate must be greater than terminal_growth_rate")
-
-        return {
+        derived = {
             "revenue_growth_rate": revenue_growth_rate,
-            "discount_rate": discount_rate,
-            "terminal_growth_rate": terminal_growth_rate,
+            "discount_rate": self._optional_rate(
+                assumptions, "discount_rate", DEFAULT_DISCOUNT_RATE
+            ),
+            "terminal_growth_rate": self._optional_rate(
+                assumptions,
+                "terminal_growth_rate",
+                DEFAULT_TERMINAL_GROWTH_RATE,
+            ),
+            "tax_rate": self._optional_rate(
+                assumptions, "tax_rate", DEFAULT_TAX_RATE
+            ),
+            "capex_percent_of_revenue": self._optional_rate(
+                assumptions,
+                "capex_percent_of_revenue",
+                DEFAULT_CAPEX_PERCENT_OF_REVENUE,
+            ),
+            "depreciation_percent_of_revenue": self._optional_rate(
+                assumptions,
+                "depreciation_percent_of_revenue",
+                DEFAULT_DEPRECIATION_PERCENT_OF_REVENUE,
+            ),
+            "working_capital_percent_of_revenue": self._optional_rate(
+                assumptions,
+                "working_capital_percent_of_revenue",
+                DEFAULT_WORKING_CAPITAL_PERCENT_OF_REVENUE,
+            ),
+            "revenue_growth_fade_rate": self._optional_rate(
+                assumptions,
+                "revenue_growth_fade_rate",
+                DEFAULT_REVENUE_GROWTH_FADE_RATE,
+            ),
         }
+
+        if derived["revenue_growth_rate"] <= -1:
+            raise ValueError("revenue_growth_rate must be greater than -100%")
+        if derived["discount_rate"] <= 0:
+            raise ValueError("discount_rate must be greater than zero")
+        if derived["terminal_growth_rate"] <= -1:
+            raise ValueError("terminal_growth_rate must be greater than -100%")
+        if derived["discount_rate"] <= derived["terminal_growth_rate"]:
+            raise ValueError("discount_rate must be greater than terminal_growth_rate")
+        if not 0 <= derived["tax_rate"] < 1:
+            raise ValueError("tax_rate must be between 0% and 100%")
+        for key in (
+            "capex_percent_of_revenue",
+            "depreciation_percent_of_revenue",
+        ):
+            if not 0 <= derived[key] <= 1:
+                raise ValueError(f"{key} must be between 0% and 100% of revenue")
+        if not -1 <= derived["working_capital_percent_of_revenue"] <= 1:
+            raise ValueError(
+                "working_capital_percent_of_revenue must be between "
+                "-100% and 100% of revenue"
+            )
+        if not 0 <= derived["revenue_growth_fade_rate"] <= 1:
+            raise ValueError("revenue_growth_fade_rate must be between 0% and 100%")
+        return derived
+
+    def _derive_scenario_deltas(
+        self, scenarios: Any
+    ) -> Dict[str, Dict[str, float]]:
+        defaults = {
+            "bear": {
+                "revenue_growth_delta": -0.05,
+                "ebitda_margin_delta": -0.02,
+                "discount_rate_delta": 0.01,
+            },
+            "base": {
+                "revenue_growth_delta": 0.0,
+                "ebitda_margin_delta": 0.0,
+                "discount_rate_delta": 0.0,
+            },
+            "bull": {
+                "revenue_growth_delta": 0.05,
+                "ebitda_margin_delta": 0.02,
+                "discount_rate_delta": -0.01,
+            },
+        }
+        if scenarios is None:
+            return defaults
+        if not isinstance(scenarios, dict):
+            raise ValueError("scenarios must be an object")
+        for name, overrides in scenarios.items():
+            if name not in defaults:
+                raise ValueError(
+                    "scenarios keys must be 'bear', 'base' and/or 'bull'"
+                )
+            if not isinstance(overrides, dict):
+                raise ValueError(f"scenarios.{name} must be an object")
+            for key, value in overrides.items():
+                if key not in defaults[name]:
+                    raise ValueError(f"scenarios.{name}.{key} is not supported")
+                defaults[name][key] = self._coerce_number(
+                    value, f"scenarios.{name}.{key}"
+                )
+        return defaults
 
     def _optional_rate(
         self, assumptions: Dict[str, Any], key: str, fallback: float
@@ -175,7 +327,7 @@ class FinancialModel:
     def _historical_revenue_growth(self) -> Optional[float]:
         cagr = self._cagr(self.revenue)
         if cagr is not None:
-            return cagr
+            return min(cagr, MAX_HISTORICAL_GROWTH_RATE)
 
         growth_rates = []
         for prior, current in zip(self.revenue, self.revenue[1:]):
@@ -185,7 +337,9 @@ class FinancialModel:
                     growth_rates.append(growth)
         if not growth_rates:
             return None
-        return sum(growth_rates) / len(growth_rates)
+        return min(
+            sum(growth_rates) / len(growth_rates), MAX_HISTORICAL_GROWTH_RATE
+        )
 
     def _cagr(self, values: List[float]) -> Optional[float]:
         if len(values) < 2 or values[0] <= 0 or values[-1] <= 0:
@@ -198,48 +352,108 @@ class FinancialModel:
 
 
 class ForecastingEngine:
-    """Build a five-year operating forecast from historical financials."""
+    """Build an operating forecast from historical financials."""
 
     def __init__(self, financial_model: FinancialModel) -> None:
         self.financial_model = financial_model
 
     def build_forecast(
-        self, years: int = FORECAST_YEARS
+        self,
+        years: int = FORECAST_YEARS,
+        revenue_growth_delta: float = 0.0,
+        ebitda_margin_delta: float = 0.0,
     ) -> Dict[str, Dict[str, List[float]]]:
         if years <= 0:
             raise ValueError("years must be greater than zero")
 
-        growth_rate = self.financial_model.assumptions["revenue_growth_rate"]
-        forecast_revenue = self._forecast_revenue(growth_rate, years)
-        forecast_margins = self._forecast_ebitda_margins(years)
-
+        assumptions = self.financial_model.assumptions
+        forecast_revenue = self._forecast_revenue(
+            assumptions["revenue_growth_rate"] + revenue_growth_delta,
+            assumptions["terminal_growth_rate"],
+            assumptions["revenue_growth_fade_rate"],
+            years,
+        )
+        forecast_margins = self._forecast_ebitda_margins(
+            years, ebitda_margin_delta
+        )
         forecast_ebitda = [
             revenue * margin
             for revenue, margin in zip(forecast_revenue, forecast_margins)
         ]
+
+        depreciation = [
+            revenue * assumptions["depreciation_percent_of_revenue"]
+            for revenue in forecast_revenue
+        ]
+        ebit = [
+            ebitda - da for ebitda, da in zip(forecast_ebitda, depreciation)
+        ]
+        capex = [
+            revenue * assumptions["capex_percent_of_revenue"]
+            for revenue in forecast_revenue
+        ]
+        prior_revenue = [self.financial_model.revenue[-1]] + forecast_revenue[:-1]
+        change_in_working_capital = [
+            assumptions["working_capital_percent_of_revenue"]
+            * (revenue - prior)
+            for revenue, prior in zip(forecast_revenue, prior_revenue)
+        ]
         free_cash_flow = [
-            self._calculate_free_cash_flow(revenue, ebitda)
-            for revenue, ebitda in zip(forecast_revenue, forecast_ebitda)
+            ebit_value * (1 - assumptions["tax_rate"]) + da - capex_value - wc
+            for ebit_value, da, capex_value, wc in zip(
+                ebit, depreciation, capex, change_in_working_capital
+            )
         ]
 
+        bucket = {
+            "revenue": forecast_revenue,
+            "ebitda": forecast_ebitda,
+            "ebitda_margin": forecast_margins,
+            "depreciation_and_amortisation": depreciation,
+            "ebit": ebit,
+            "capex": capex,
+            "change_in_working_capital": change_in_working_capital,
+            "free_cash_flow": free_cash_flow,
+        }
         return {
-            "year_1_to_5": {
-                "revenue": [round_number(value) for value in forecast_revenue],
-                "ebitda": [round_number(value) for value in forecast_ebitda],
-                "free_cash_flow": [round_number(value) for value in free_cash_flow],
+            f"year_1_to_{years}": {
+                key: [
+                    round_number(value, 4 if key == "ebitda_margin" else 2)
+                    for value in values
+                ]
+                for key, values in bucket.items()
             }
         }
 
-    def _forecast_revenue(self, growth_rate: float, years: int) -> List[float]:
+    def _forecast_revenue(
+        self,
+        growth_rate: float,
+        terminal_growth_rate: float,
+        fade_rate: float,
+        years: int,
+    ) -> List[float]:
+        """Grow revenue, optionally fading growth toward the terminal rate.
+
+        With ``fade_rate`` = f, year-t growth is
+        ``terminal + (initial - terminal) * (1 - f) ** (t - 1)``, so a high
+        starting growth rate decays geometrically instead of running flat
+        for the whole explicit forecast period.
+        """
+        if growth_rate <= -1:
+            raise ValueError("revenue growth rate must be greater than -100%")
         forecast_revenue = []
         revenue = self.financial_model.revenue[-1]
-        for _ in range(years):
-            # Revenue grows at the explicit assumption or historical CAGR fallback.
-            revenue *= 1 + growth_rate
+        for year in range(1, years + 1):
+            year_growth = terminal_growth_rate + (
+                growth_rate - terminal_growth_rate
+            ) * ((1 - fade_rate) ** (year - 1))
+            revenue *= 1 + year_growth
             forecast_revenue.append(revenue)
         return forecast_revenue
 
-    def _forecast_ebitda_margins(self, years: int) -> List[float]:
+    def _forecast_ebitda_margins(
+        self, years: int, margin_delta: float = 0.0
+    ) -> List[float]:
         margins = [
             ebitda / revenue
             for revenue, ebitda in zip(
@@ -248,27 +462,21 @@ class ForecastingEngine:
             if revenue != 0
         ]
         if not margins:
-            return [0.0 for _ in range(years)]
-
-        average_margin = sum(margins) / len(margins)
-        last_margin = margins[-1]
-        first_margin = margins[0]
-        margin_change = last_margin - first_margin
-
-        if len(margins) > 1 and abs(margin_change) >= 0.01:
-            annual_change = margin_change / (len(margins) - 1)
-            # Use half of the observed annual trend to avoid over-extrapolating.
-            projected = [
-                last_margin + (annual_change * 0.5 * year)
-                for year in range(1, years + 1)
-            ]
+            projected = [0.0 for _ in range(years)]
         else:
-            projected = [average_margin for _ in range(years)]
-
-        return [min(max(margin, -0.20), 0.50) for margin in projected]
-
-    def _calculate_free_cash_flow(self, revenue: float, ebitda: float) -> float:
-        # FCF is modeled as EBITDA less cash taxes and capex.
-        taxes = max(ebitda * TAX_RATE, 0.0)
-        capex = revenue * CAPEX_PERCENT_OF_REVENUE
-        return ebitda - taxes - capex
+            average_margin = sum(margins) / len(margins)
+            last_margin = margins[-1]
+            margin_change = last_margin - margins[0]
+            if len(margins) > 1 and abs(margin_change) >= 0.01:
+                annual_change = margin_change / (len(margins) - 1)
+                # Half the observed trend, capped, to avoid over-extrapolating.
+                projected = [
+                    last_margin + (annual_change * 0.5 * year)
+                    for year in range(1, years + 1)
+                ]
+            else:
+                projected = [average_margin for _ in range(years)]
+        return [
+            min(max(margin + margin_delta, MIN_EBITDA_MARGIN), MAX_EBITDA_MARGIN)
+            for margin in projected
+        ]

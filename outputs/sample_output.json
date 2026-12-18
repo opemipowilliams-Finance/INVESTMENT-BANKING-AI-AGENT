@@ -2,6 +2,7 @@
   "agent_metadata": {
     "agent_name": "Investment Banking Research & Valuation AI Agent",
     "workflow_status": "complete",
+    "company_name": "Nimbus Analytics Software",
     "currency": "USD",
     "units": "millions",
     "modules_executed": [
@@ -9,61 +10,251 @@
       "forecasting",
       "dcf_valuation",
       "comparable_company_analysis",
+      "sensitivity_analysis",
+      "scenario_analysis",
       "equity_research_report_generation"
     ]
+  },
+  "assumptions": {
+    "revenue_growth_rate": 0.16,
+    "discount_rate": 0.105,
+    "terminal_growth_rate": 0.03,
+    "tax_rate": 0.25,
+    "capex_percent_of_revenue": 0.08,
+    "depreciation_percent_of_revenue": 0.03,
+    "working_capital_percent_of_revenue": 0.05,
+    "revenue_growth_fade_rate": 0.1
   },
   "forecast": {
     "year_1_to_5": {
       "revenue": [
         1078.8,
-        1251.41,
-        1451.63,
-        1683.89,
-        1953.32
+        1237.38,
+        1404.8,
+        1580.08,
+        1762.25
       ],
       "ebitda": [
         274.63,
-        337.07,
-        412.47,
-        503.36,
-        612.77
+        333.3,
+        399.16,
+        472.32,
+        552.84
+      ],
+      "ebitda_margin": [
+        0.2546,
+        0.2694,
+        0.2841,
+        0.2989,
+        0.3137
+      ],
+      "depreciation_and_amortisation": [
+        32.36,
+        37.12,
+        42.14,
+        47.4,
+        52.87
+      ],
+      "ebit": [
+        242.27,
+        296.17,
+        357.02,
+        424.92,
+        499.97
+      ],
+      "capex": [
+        86.3,
+        98.99,
+        112.38,
+        126.41,
+        140.98
+      ],
+      "change_in_working_capital": [
+        7.44,
+        7.93,
+        8.37,
+        8.76,
+        9.11
       ],
       "free_cash_flow": [
-        98.09,
-        127.66,
-        164.19,
-        209.13,
-        264.25
+        120.32,
+        152.33,
+        189.15,
+        230.92,
+        277.75
       ]
     }
   },
   "valuation": {
-    "dcf_value": 2818.51,
-    "enterprise_value": 2818.51,
-    "equity_value": 2398.51,
-    "per_share_value": 28.22,
-    "terminal_value": 3629.03
+    "dcf_value": 3012.67,
+    "enterprise_value": 3012.67,
+    "equity_value": 2772.67,
+    "per_share_value": 32.62,
+    "terminal_value": 3814.43,
+    "present_value_of_forecast_fcf": 697.31,
+    "present_value_of_terminal_value": 2315.36,
+    "terminal_value_share_of_enterprise_value": 0.7685,
+    "net_debt": 240.0,
+    "current_share_price": 24.0,
+    "implied_upside": 0.3592
   },
   "multiples": {
     "ev_ebitda": 10.17,
-    "pe_ratio": 17.86
+    "pe_ratio": 17.86,
+    "ev_ebitda_source": "peer_median",
+    "pe_ratio_source": "peer_median",
+    "peer_count": 3,
+    "peers_used_ev_ebitda": 3,
+    "peers_used_pe_ratio": 3,
+    "peers_skipped": 0
+  },
+  "comparable_valuation": {
+    "ev_ebitda_implied": {
+      "multiple": 10.17,
+      "enterprise_value": 2267.17,
+      "equity_value": 2027.17,
+      "per_share_value": 23.85
+    },
+    "pe_implied": {
+      "multiple": 17.86,
+      "enterprise_value": 2454.29,
+      "equity_value": 2214.29,
+      "per_share_value": 26.05
+    },
+    "football_field": {
+      "per_share_low": 23.85,
+      "per_share_high": 32.62,
+      "per_share_midpoint": 28.24,
+      "methods": {
+        "dcf": 32.62,
+        "ev_ebitda_comps": 23.85,
+        "pe_comps": 26.05
+      }
+    },
+    "dcf_vs_comps_gap": 0.3074
+  },
+  "sensitivity_analysis": {
+    "metric": "implied_per_share_value",
+    "terminal_growth_rates": [
+      0.02,
+      0.025,
+      0.03,
+      0.035,
+      0.04
+    ],
+    "rows": [
+      {
+        "discount_rate": 0.085,
+        "per_share_values": [
+          39.98,
+          43.0,
+          46.58,
+          50.86,
+          56.1
+        ]
+      },
+      {
+        "discount_rate": 0.095,
+        "per_share_values": [
+          33.85,
+          36.02,
+          38.52,
+          41.43,
+          44.87
+        ]
+      },
+      {
+        "discount_rate": 0.105,
+        "per_share_values": [
+          29.18,
+          30.79,
+          32.62,
+          34.71,
+          37.12
+        ]
+      },
+      {
+        "discount_rate": 0.115,
+        "per_share_values": [
+          25.5,
+          26.74,
+          28.12,
+          29.68,
+          31.44
+        ]
+      },
+      {
+        "discount_rate": 0.125,
+        "per_share_values": [
+          22.54,
+          23.51,
+          24.58,
+          25.78,
+          27.11
+        ]
+      }
+    ]
+  },
+  "scenario_analysis": {
+    "bear": {
+      "deltas": {
+        "revenue_growth_delta": -0.05,
+        "ebitda_margin_delta": -0.02,
+        "discount_rate_delta": 0.01
+      },
+      "discount_rate": 0.115,
+      "enterprise_value": 2024.89,
+      "equity_value": 1784.89,
+      "per_share_value": 21.0,
+      "implied_upside": -0.1251
+    },
+    "base": {
+      "deltas": {
+        "revenue_growth_delta": 0.0,
+        "ebitda_margin_delta": 0.0,
+        "discount_rate_delta": 0.0
+      },
+      "discount_rate": 0.105,
+      "enterprise_value": 3012.67,
+      "equity_value": 2772.67,
+      "per_share_value": 32.62,
+      "implied_upside": 0.3592
+    },
+    "bull": {
+      "deltas": {
+        "revenue_growth_delta": 0.05,
+        "ebitda_margin_delta": 0.02,
+        "discount_rate_delta": -0.01
+      },
+      "discount_rate": 0.095,
+      "enterprise_value": 4517.5,
+      "equity_value": 4277.5,
+      "per_share_value": 50.32,
+      "implied_upside": 1.0968
+    }
   },
   "investment_research_report": {
-    "summary": "Nimbus Analytics Software is forecast to reach revenue of 1,953.32 and free cash flow of 264.25 in year five. The DCF indicates enterprise value of 2,818.51 and per-share value of 28.22.",
-    "company_overview": "Nimbus Analytics Software operates in the AI-enabled workflow software sector and is modeled in USD millions. Latest historical revenue is 930.00 with EBITDA of 223.00.",
-    "investment_thesis": "The thesis is supported by above-default revenue growth, positive projected free cash flow, and leverage that remains manageable relative to EBITDA.",
+    "summary": "Nimbus Analytics Software is forecast to reach revenue of 1,762.25 and free cash flow of 277.75 in year 5. The DCF indicates enterprise value of 3,012.67 and per-share value of 32.62. Against the current share price of 24.00, that implies 35.9% upside/(downside).",
+    "company_overview": "Nimbus Analytics Software operates in the AI-enabled workflow software sector and is modeled in USD millions. Latest historical revenue is 930.00 with EBITDA of 223.00 and net debt of 240.00.",
+    "investment_thesis": "The DCF value sits 35.9% above the current share price, a margin of safety that supports a constructive stance if the forecast drivers hold.",
     "key_drivers": [
-      "Revenue grows from 930.00 to 1,953.32 using a 16.0% forecast growth rate.",
-      "Year-five EBITDA of 612.77 reflects stable historical margins or a moderated margin trend.",
-      "Free cash flow applies a 25.0% tax proxy to positive EBITDA and capex equal to 10.0% of revenue.",
-      "DCF valuation uses a 10.5% discount rate and 3.0% terminal growth rate."
+      "Revenue grows from 930.00 to 1,762.25 from a 16.0% starting growth rate, fading 10.0% per year toward the terminal rate.",
+      "Final-year EBITDA of 552.84 reflects stable historical margins or a moderated margin trend.",
+      "Free cash flow is EBIT after 25.0% tax, plus depreciation and amortisation of 3.0% of revenue, less capex of 8.0% of revenue and working-capital investment of 5.0% of incremental revenue.",
+      "DCF valuation uses a 10.5% discount rate and 3.0% terminal growth rate.",
+      "Football-field per-share range across DCF and comps is 23.85 to 32.62.",
+      "Scenario per-share values: bear 21.00, base 32.62, bull 50.32."
     ],
     "risks": [
       "DCF output is sensitive to discount-rate, terminal-growth, and terminal-value assumptions.",
-      "Execution risk remains around sustaining EBITDA margins and cash conversion."
+      "Terminal value is 76.9% of enterprise value, so the valuation rests heavily on long-run assumptions.",
+      "Execution risk remains around sustaining EBITDA margins and cash conversion.",
+      "The DCF per-share value differs from the comps-implied average by 30.7%; the two methods should be reconciled before relying on either."
     ],
-    "valuation_summary": "The DCF produces enterprise value of 2,818.51, equity value of 2,398.51, terminal value of 3,629.03, and per-share value of 28.22. Comparable or implied multiples are EV/EBITDA of 10.17x and P/E of 17.86x.",
-    "valuation_conclusion": "The DCF produces enterprise value of 2,818.51, equity value of 2,398.51, terminal value of 3,629.03, and per-share value of 28.22. Comparable or implied multiples are EV/EBITDA of 10.17x and P/E of 17.86x.",
-    "recommendation": "BUY"
+    "valuation_summary": "The DCF produces enterprise value of 3,012.67, equity value of 2,772.67 after net debt of 240.00, terminal value of 3,814.43, and per-share value of 32.62. Multiples (peer_median) are EV/EBITDA of 10.17x and P/E of 17.86x. Peer EV/EBITDA implies 23.85 per share. Peer P/E implies 26.05 per share.",
+    "valuation_conclusion": "Triangulating the DCF with comps gives a per-share range of 23.85 to 32.62 (midpoint 28.24). With 35.9% implied upside/(downside) on the DCF, the recommendation is BUY.",
+    "recommendation": "BUY",
+    "recommendation_basis": "implied_upside",
+    "implied_upside": 0.3592
   }
 }
