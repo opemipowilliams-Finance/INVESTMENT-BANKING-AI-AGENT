@@ -203,7 +203,7 @@ should see rather than have hidden.
 ## Tech stack
 
 - Python ≥ 3.9, standard library only (`json`, `math`, `argparse`, `typing`)
-- `unittest` for verification; GitHub Actions CI on Python 3.10–3.12
+- `unittest` for verification (27 tests)
 - No external APIs, no network calls, deterministic outputs
 
 ## Limitations / next steps
