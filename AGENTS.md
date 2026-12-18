@@ -18,9 +18,10 @@ This repository implements an enterprise-grade Investment Banking Research & Val
 
 - Revenue forecasts should use an explicit assumption when supplied, otherwise historical CAGR, otherwise the default 5.0%.
 - EBITDA should follow stable margin logic unless a clear historical trend exists.
-- Free cash flow should remain transparent: EBITDA less cash taxes and capex.
+- Free cash flow should remain transparent: EBIT after tax, plus D&A, less capex and the change in working capital, with each rate a configurable assumption.
 - DCF should discount projected free cash flows and use the Gordon Growth Model for terminal value.
-- Multiples should use peer medians when comparables are supplied and DCF-implied multiples otherwise.
+- Multiples should use peer medians of positive multiples when comparables are supplied and DCF-implied multiples otherwise; comps must also be applied to the target (implied valuation / football field), not just reported.
+- Equity value bridges via net debt (EV - debt + cash). Recommendations use implied upside versus current share price when supplied, and state their basis either way.
 - Every new financial metric should be unit-tested with deterministic expectations.
 
 ## Output Rules
